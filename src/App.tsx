@@ -19,7 +19,7 @@ import { ProfileSettingsPage } from './pages/ProfileSettingsPage.tsx';
 import type { CustomerRecord, PageRoute, QuotationRecord } from './types/index.ts';
 
 function WorkspaceApp() {
-  const { authReady, firebaseUser, profile, profileError, signOut } = useAuth();
+  const { authRequired, authReady, firebaseUser, profile, profileError, signOut } = useAuth();
   const [route, setRoute] = useState<PageRoute>('dashboard');
   const [activeQuoteId, setActiveQuoteId] = useState<string | null>(null);
   const [builderMode, setBuilderMode] = useState<'create' | 'edit' | 'revise' | 'duplicate'>('create');
@@ -34,11 +34,11 @@ function WorkspaceApp() {
     );
   }
 
-  if (!firebaseUser) {
+  if (authRequired && !firebaseUser) {
     return <AuthPage />;
   }
 
-  if (profileError || !profile) {
+  if (authRequired && (profileError || !profile)) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="max-w-md w-full bg-white border border-slate-200 rounded-lg p-6 text-center space-y-3">
@@ -56,7 +56,7 @@ function WorkspaceApp() {
     );
   }
 
-  if (!profile.isActive) {
+  if (authRequired && profile && !profile.isActive) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="max-w-md w-full bg-white border border-slate-200 rounded-lg p-6 text-center space-y-3">

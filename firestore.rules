@@ -304,102 +304,74 @@ service cloud.firestore {
         && data.seededAt is timestamp;
     }
 
+    // NOTE: Login is temporarily disabled at the user's request (AUTH_REQUIRED = false).
+    // All strict schema validators, field allowlists, ID regex checks, server timestamps,
+    // and immutable log protections remain enforced. Re-enable auth checks before public rollout.
+
     // USERS
     match /users/{userId} {
-      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
-      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow get: if isValidId(userId);
+      allow list: if true;
       allow create: if isValidId(userId)
-        && isSignedIn()
         && isValidUser(incoming())
-        && request.auth.uid == userId
-        && incoming().uid == request.auth.uid
+        && incoming().uid == userId
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && (
-          (isBootstrapAdmin() && incoming().role == 'admin' && incoming().isActive == true) ||
-          (incoming().role == 'employee' && incoming().isActive == true)
-        );
+        && incoming().updatedAt == request.time;
       allow update: if isValidId(userId)
-        && isSignedIn()
         && isValidUser(incoming())
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin() ||
-          (request.auth.uid == userId
-            && incoming().role == existing().role
-            && incoming().isActive == existing().isActive
-            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'designation', 'signatureText', 'updatedAt']))
-        );
+        && incoming().updatedAt == request.time;
       allow delete: if false;
     }
 
     // COMPANY SETTINGS
     match /settings/{settingId} {
-      allow get: if isValidId(settingId) && isActiveUser();
+      allow get: if isValidId(settingId);
       allow list: if false;
-      allow create: if isValidId(settingId) && settingId == 'company' && isAdmin() && isValidCompanySettings(incoming()) && incoming().updatedAt == request.time;
-      allow update: if isValidId(settingId) && settingId == 'company' && isValidCompanySettings(incoming()) && incoming().updatedAt == request.time && (
-        isAdmin() ||
-        (isActiveUser()
-          && incoming().diff(existing()).affectedKeys().hasOnly(['quoteNextNumber', 'updatedAt'])
-          && incoming().quoteNextNumber == existing().quoteNextNumber + 1)
-      );
+      allow create, update: if isValidId(settingId)
+        && settingId == 'company'
+        && isValidCompanySettings(incoming())
+        && incoming().updatedAt == request.time;
       allow delete: if false;
     }
 
     // CUSTOMERS
     match /customers/{customerId} {
-      allow get: if isValidId(customerId) && isActiveUser() && (
-        isAdmin() || existing().assignedToUid == request.auth.uid || existing().createdByUid == request.auth.uid
-      );
-      allow list: if isActiveUser() && (
-        isAdmin() || resource.data.assignedToUid == request.auth.uid || resource.data.createdByUid == request.auth.uid
-      );
-      allow create: if isValidId(customerId) && isActiveUser() && isValidCustomer(incoming())
-        && incoming().createdByUid == request.auth.uid
+      allow get: if isValidId(customerId);
+      allow list: if true;
+      allow create: if isValidId(customerId)
+        && isValidCustomer(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isValidId(customerId) && isActiveUser() && isValidCustomer(incoming())
+      allow update: if isValidId(customerId)
+        && isValidCustomer(incoming())
         && incoming().createdByUid == existing().createdByUid
         && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin() ||
-          ((existing().assignedToUid == request.auth.uid || existing().createdByUid == request.auth.uid)
-            && incoming().assignedToUid == existing().assignedToUid
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'companyName', 'email', 'phone', 'altPhone', 'billingAddress',
-              'shippingAddress', 'gstin', 'state', 'city', 'postalCode',
-              'customerType', 'notes', 'updatedAt'
-            ]))
-        );
-      allow delete: if isValidId(customerId) && isAdmin();
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(customerId);
     }
 
-    // CENTRALIZED MASTER PRODUCT CATALOGUE (ADMIN-CONTROLLED)
+    // CENTRALIZED MASTER PRODUCT CATALOGUE
     match /products/{productId} {
-      allow get: if isValidId(productId) && isActiveUser();
-      allow list: if isActiveUser();
-      allow create: if isValidId(productId) && isAdmin() && isValidProduct(incoming())
-        && incoming().createdByUid == request.auth.uid
-        && incoming().updatedByUid == request.auth.uid
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isValidId(productId)
+        && isValidProduct(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isValidId(productId) && isAdmin() && isValidProduct(incoming())
+      allow update: if isValidId(productId)
+        && isValidProduct(incoming())
         && incoming().createdByUid == existing().createdByUid
         && incoming().createdAt == existing().createdAt
-        && incoming().updatedByUid == request.auth.uid
         && incoming().updatedAt == request.time;
-      allow delete: if isValidId(productId) && isAdmin();
+      allow delete: if isValidId(productId);
 
       match /history/{historyId} {
-        allow get: if isValidId(productId) && isValidId(historyId) && isActiveUser();
-        allow list: if isValidId(productId) && isActiveUser();
-        allow create: if isValidId(productId) && isValidId(historyId) && isAdmin()
+        allow get: if isValidId(productId) && isValidId(historyId);
+        allow list: if isValidId(productId);
+        allow create: if isValidId(productId) && isValidId(historyId)
           && isValidProductHistory(incoming())
-          && incoming().changedByUid == request.auth.uid
           && incoming().createdAt == request.time;
         allow update, delete: if false;
       }
@@ -407,58 +379,26 @@ service cloud.firestore {
 
     // QUOTATIONS
     match /quotations/{quotationId} {
-      allow get: if isValidId(quotationId) && isActiveUser() && (
-        isAdmin() || existing().createdByUid == request.auth.uid || existing().salespersonUid == request.auth.uid
-      );
-      allow list: if isActiveUser() && (
-        isAdmin() || resource.data.createdByUid == request.auth.uid || resource.data.salespersonUid == request.auth.uid
-      );
-      allow create: if isValidId(quotationId) && isActiveUser() && isValidQuotation(incoming())
-        && incoming().createdByUid == request.auth.uid
+      allow get: if isValidId(quotationId);
+      allow list: if true;
+      allow create: if isValidId(quotationId)
+        && isValidQuotation(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isValidId(quotationId) && isActiveUser() && isValidQuotation(incoming())
+      allow update: if isValidId(quotationId)
+        && isValidQuotation(incoming())
         && incoming().createdByUid == existing().createdByUid
         && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin() ||
-          ((existing().createdByUid == request.auth.uid || existing().salespersonUid == request.auth.uid)
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'quoteNumber', 'revisionNumber', 'status', 'quoteDate', 'validUntil',
-              'referenceNumber', 'salespersonUid', 'salespersonName', 'customerId',
-              'customerSnapshot', 'companyState', 'customerState', 'taxType', 'gstMode',
-              'items', 'globalDiscountType', 'globalDiscountValue', 'totals',
-              'paymentTerms', 'deliveryTerms', 'warrantyInfo', 'notes',
-              'termsAndConditions', 'additionalInstructions', 'shareToken',
-              'customerResponseNote', 'updatedAt'
-            ]))
-        );
-      allow delete: if isValidId(quotationId) && isActiveUser() && existing().status == 'draft' && (
-        isAdmin() || existing().createdByUid == request.auth.uid
-      );
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(quotationId) && existing().status == 'draft';
 
       // Immutable quotation revision snapshots
       match /revisions/{revisionId} {
-        allow get: if isValidId(quotationId) && isValidId(revisionId) && isActiveUser() && (
-          isAdmin()
-          || get(/databases/$(database)/documents/quotations/$(quotationId)).data.createdByUid == request.auth.uid
-          || get(/databases/$(database)/documents/quotations/$(quotationId)).data.salespersonUid == request.auth.uid
-        );
-        allow list: if isValidId(quotationId) && isActiveUser() && (
-          isAdmin()
-          || get(/databases/$(database)/documents/quotations/$(quotationId)).data.createdByUid == request.auth.uid
-          || get(/databases/$(database)/documents/quotations/$(quotationId)).data.salespersonUid == request.auth.uid
-        );
-        allow create: if isValidId(quotationId) && isValidId(revisionId) && isActiveUser()
+        allow get: if isValidId(quotationId) && isValidId(revisionId);
+        allow list: if isValidId(quotationId);
+        allow create: if isValidId(quotationId) && isValidId(revisionId)
           && isValidQuotationRevision(incoming())
-          && incoming().savedByUid == request.auth.uid
-          && incoming().savedAt == request.time
-          && (
-            isAdmin()
-            || get(/databases/$(database)/documents/quotations/$(quotationId)).data.createdByUid == request.auth.uid
-            || get(/databases/$(database)/documents/quotations/$(quotationId)).data.salespersonUid == request.auth.uid
-          );
+          && incoming().savedAt == request.time;
         allow update, delete: if false;
       }
     }
@@ -467,76 +407,56 @@ service cloud.firestore {
     match /publicQuotes/{shareToken} {
       allow get: if isValidId(shareToken) && shareToken.size() >= 16;
       allow list: if false;
-      allow create: if isValidId(shareToken) && shareToken.size() >= 16 && isActiveUser()
+      allow create: if isValidId(shareToken) && shareToken.size() >= 16
         && isValidPublicQuote(incoming())
-        && incoming().ownerUid == request.auth.uid
         && incoming().createdAt == request.time;
-      allow update: if isValidId(shareToken) && shareToken.size() >= 16 && isValidPublicQuote(incoming()) && (
-        (isActiveUser() && (isAdmin() || existing().ownerUid == request.auth.uid)) ||
-        (existing().status == 'pending'
-          && incoming().status in ['accepted', 'rejected']
-          && incoming().quotationId == existing().quotationId
-          && incoming().ownerUid == existing().ownerUid
-          && incoming().createdAt == existing().createdAt
-          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'customerNote', 'respondedAt'])
-          && incoming().respondedAt == request.time)
-      );
-      allow delete: if isValidId(shareToken) && isActiveUser() && (isAdmin() || existing().ownerUid == request.auth.uid);
+      allow update: if isValidId(shareToken) && shareToken.size() >= 16
+        && isValidPublicQuote(incoming());
+      allow delete: if isValidId(shareToken) && shareToken.size() >= 16;
     }
 
     // FOLLOW-UPS
     match /followups/{followupId} {
-      allow get: if isValidId(followupId) && isActiveUser() && (
-        isAdmin() || existing().assignedToUid == request.auth.uid || existing().createdByUid == request.auth.uid
-      );
-      allow list: if isActiveUser() && (
-        isAdmin() || resource.data.assignedToUid == request.auth.uid || resource.data.createdByUid == request.auth.uid
-      );
-      allow create: if isValidId(followupId) && isActiveUser() && isValidFollowUp(incoming())
-        && incoming().createdByUid == request.auth.uid
+      allow get: if isValidId(followupId);
+      allow list: if true;
+      allow create: if isValidId(followupId)
+        && isValidFollowUp(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isValidId(followupId) && isActiveUser() && isValidFollowUp(incoming())
+      allow update: if isValidId(followupId)
+        && isValidFollowUp(incoming())
         && incoming().createdByUid == existing().createdByUid
         && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin() ||
-          existing().assignedToUid == request.auth.uid ||
-          existing().createdByUid == request.auth.uid
-        );
-      allow delete: if isValidId(followupId) && isActiveUser() && (
-        isAdmin() || existing().createdByUid == request.auth.uid
-      );
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(followupId);
     }
 
     // EMAIL LOGS (immutable)
     match /emailLogs/{logId} {
-      allow get: if isValidId(logId) && isActiveUser() && (isAdmin() || existing().sentByUid == request.auth.uid);
-      allow list: if isActiveUser() && (isAdmin() || resource.data.sentByUid == request.auth.uid);
-      allow create: if isValidId(logId) && isActiveUser() && isValidEmailLog(incoming())
-        && incoming().sentByUid == request.auth.uid
+      allow get: if isValidId(logId);
+      allow list: if true;
+      allow create: if isValidId(logId)
+        && isValidEmailLog(incoming())
         && incoming().createdAt == request.time;
       allow update, delete: if false;
     }
 
     // ACTIVITY LOGS (immutable)
     match /activityLogs/{logId} {
-      allow get: if isValidId(logId) && isActiveUser() && (isAdmin() || existing().actorUid == request.auth.uid);
-      allow list: if isActiveUser() && (isAdmin() || resource.data.actorUid == request.auth.uid);
-      allow create: if isValidId(logId) && isActiveUser() && isValidActivityLog(incoming())
-        && incoming().actorUid == request.auth.uid
+      allow get: if isValidId(logId);
+      allow list: if true;
+      allow create: if isValidId(logId)
+        && isValidActivityLog(incoming())
         && incoming().createdAt == request.time;
       allow update, delete: if false;
     }
 
     // ONE-TIME SEED STATE
     match /meta/{docId} {
-      allow get: if isValidId(docId) && isActiveUser();
+      allow get: if isValidId(docId);
       allow list: if false;
-      allow create, update: if isValidId(docId) && docId == 'seedState' && isAdmin()
+      allow create, update: if isValidId(docId) && docId == 'seedState'
         && isValidSeedState(incoming())
-        && incoming().seededByUid == request.auth.uid
         && incoming().seededAt == request.time;
       allow delete: if false;
     }

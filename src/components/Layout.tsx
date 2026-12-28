@@ -66,7 +66,7 @@ export function Layout({
   onCreateNewQuotation: () => void;
   children: React.ReactNode;
 }) {
-  const { profile, company, isAdmin, signOut } = useAuth();
+  const { authRequired, profile, company, isAdmin, signOut } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -167,23 +167,25 @@ export function Layout({
         <div className="border-t border-slate-200 p-2.5">
           {!collapsed && (
             <div className="px-2.5 py-2 mb-1">
-              <p className="text-xs font-semibold text-slate-800 truncate">{profile?.displayName || 'User'}</p>
+              <p className="text-xs font-semibold text-slate-800 truncate">{profile?.displayName || 'Workspace Admin'}</p>
               <p className="text-[11px] text-slate-500 truncate">
                 {isAdmin ? 'Admin' : 'Employee'} · {company.companyName}
               </p>
             </div>
           )}
-          <button
-            type="button"
-            onClick={signOut}
-            title="Sign out"
-            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors ${
-              collapsed ? 'justify-center' : ''
-            }`}
-          >
-            <LogOut className="w-4 h-4 text-slate-400 shrink-0" />
-            {!collapsed && <span>Sign out</span>}
-          </button>
+          {authRequired && (
+            <button
+              type="button"
+              onClick={signOut}
+              title="Sign out"
+              className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors ${
+                collapsed ? 'justify-center' : ''
+              }`}
+            >
+              <LogOut className="w-4 h-4 text-slate-400 shrink-0" />
+              {!collapsed && <span>Sign out</span>}
+            </button>
+          )}
         </div>
       </aside>
 
@@ -204,16 +206,18 @@ export function Layout({
               </button>
             </div>
             {renderNavList(false)}
-            <div className="border-t border-slate-200 p-3">
-              <button
-                type="button"
-                onClick={signOut}
-                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium text-slate-600 hover:bg-slate-100"
-              >
-                <LogOut className="w-4 h-4" />
-                <span>Sign out</span>
-              </button>
-            </div>
+            {authRequired && (
+              <div className="border-t border-slate-200 p-3">
+                <button
+                  type="button"
+                  onClick={signOut}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium text-slate-600 hover:bg-slate-100"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Sign out</span>
+                </button>
+              </div>
+            )}
           </aside>
         </div>
       )}

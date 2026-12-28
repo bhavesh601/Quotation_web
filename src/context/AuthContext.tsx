@@ -21,6 +21,24 @@ import {
 } from '../lib/firebase.ts';
 import type { CompanySettings, UserProfile } from '../types/index.ts';
 
+// Set to true to re-enable the login / registration screen and role-based auth gating.
+export const AUTH_REQUIRED = false;
+
+const OPEN_WORKSPACE_UID = 'workspace_admin';
+
+export const DEFAULT_OPEN_PROFILE: UserProfile = {
+  uid: OPEN_WORKSPACE_UID,
+  displayName: 'Veera it Admin',
+  email: BOOTSTRAP_ADMIN_EMAIL,
+  phone: '',
+  designation: 'Administrator',
+  signatureText: 'Authorized Signatory',
+  role: 'admin',
+  isActive: true,
+  createdAt: null,
+  updatedAt: null,
+};
+
 export const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
   companyName: 'Veera it',
   logoDataUrl: '',
@@ -51,6 +69,7 @@ export const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
 };
 
 interface AuthContextValue {
+  authRequired: boolean;
   authReady: boolean;
   firebaseUser: User | null;
   profile: UserProfile | null;
@@ -84,6 +103,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {
       // Keep defaults silently until company settings are created by Admin
+    }
+  }, []);
+
+  const ensureWorkspaceProfile = useCallback(async (): Promise<UserProfile> => {
+    const userRef = doc(db, 'users', OPEN_WORKSPACE_UID);
+    try {
+      const snap = await getDoc(userRef);
+      if (snap.exists()) {
+        return snap.data() as UserProfile;
+      }
+      const initialDoc = {
+        uid: DEFAULT_OPEN_PROFILE.uid,
+        displayName: DEFAULT_OPEN_PROFILE.displayName,
+        email: DEFAULT_OPEN_PROFILE.email,
+        phone: '',
+        designation: DEFAULT_OPEN_PROFILE.designation,
+        signatureText: DEFAULT_OPEN_PROFILE.signatureText,
+        role: 'admin' as const,
+        isActive: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      await setDoc(userRef, initialDoc);
+      return DEFAULT_OPEN_PROFILE;
+    } catch {
+      return DEFAULT_OPEN_PROFILE;
     }
   }, []);
 
@@ -127,6 +172,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     testConnection();
+
+    if (!AUTH_REQUIRED) {
+      let active = true;
+      (async () => {
+        const [p] = await Promise.all([ensureWorkspaceProfile(), loadCompany()]);
+        if (!active) return;
+        setProfile(p);
+        setAuthReady(true);
+      })();
+      return () => {
+        active = false;
+      };
+    }
+
     const unsub = onAuthStateChanged(auth, async (user) => {
       setProfileError(null);
       setFirebaseUser(user);
@@ -147,7 +206,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAuthReady(true);
     });
     return unsub;
-  }, [ensureUserProfile, loadCompany]);
+  }, [ensureUserProfile, ensureWorkspaceProfile, loadCompany]);
 
   const signInWithGoogle = useCallback(async () => {
     await signInWithPopup(auth, googleProvider);
@@ -169,11 +228,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    if (!AUTH_REQUIRED) return;
     await fbSignOut(auth);
     setProfile(null);
   }, []);
 
   const refreshProfile = useCallback(async () => {
+    if (!AUTH_REQUIRED) {
+      const snap = await getDoc(doc(db, 'users', OPEN_WORKSPACE_UID));
+      if (snap.exists()) {
+        setProfile(snap.data() as UserProfile);
+      }
+      return;
+    }
     if (!auth.currentUser) return;
     const snap = await getDoc(doc(db, 'users', auth.currentUser.uid));
     if (snap.exists()) {
@@ -185,16 +252,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await loadCompany();
   }, [loadCompany]);
 
-  const isAdmin =
-    Boolean(profile?.isActive && profile?.role === 'admin') ||
-    Boolean(
-      firebaseUser?.emailVerified &&
-        (firebaseUser?.email || '').toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase()
-    );
+  const isAdmin = !AUTH_REQUIRED
+    ? true
+    : Boolean(profile?.isActive && profile?.role === 'admin') ||
+      Boolean(
+        firebaseUser?.emailVerified &&
+          (firebaseUser?.email || '').toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase()
+      );
 
   return (
     <AuthContext.Provider
       value={{
+        authRequired: AUTH_REQUIRED,
         authReady,
         firebaseUser,
         profile,

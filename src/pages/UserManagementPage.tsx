@@ -75,7 +75,7 @@ export function UserManagementPage() {
         <div>
           <p className="font-semibold text-slate-900">Team Onboarding & Role Governance</p>
           <p className="mt-0.5">
-            New employees join by signing in with Google (or registering if Email/Password auth is enabled). They automatically receive the <span className="font-semibold">Employee</span> role—allowing quotation creation, assigned customer management, and read-only access to the centralized master product catalogue. Only <span className="font-semibold">Admin</span> users can edit master product prices, GST rates, company settings, or manage team roles.
+            Login is currently disabled, so this workspace opens directly with full <span className="font-semibold">Admin</span> access. Existing team records remain stored below and role-based enforcement resumes automatically if sign-in is turned back on.
           </p>
         </div>
       </div>

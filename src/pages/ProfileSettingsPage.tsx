@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { Save } from 'lucide-react';
 import { db, parseFriendlyError } from '../lib/firebase.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 import { btnPrimaryCls, btnSecondaryCls, inputCls, labelCls, useToast } from '../components/ui/Primitives.tsx';
 
 export function ProfileSettingsPage() {
-  const { profile, isAdmin, refreshProfile, sendResetEmail } = useAuth();
+  const { authRequired, profile, isAdmin, refreshProfile, sendResetEmail } = useAuth();
   const { toast } = useToast();
 
   const [displayName, setDisplayName] = useState('');
@@ -28,13 +28,30 @@ export function ProfileSettingsPage() {
     if (!profile) return;
     setSaving(true);
     try {
-      await updateDoc(doc(db, 'users', profile.uid), {
-        displayName: displayName.trim().slice(0, 120),
-        phone: phone.trim().slice(0, 32),
-        designation: designation.trim().slice(0, 100),
-        signatureText: signatureText.trim().slice(0, 200),
-        updatedAt: serverTimestamp(),
-      });
+      const userRef = doc(db, 'users', profile.uid);
+      const existing = await getDoc(userRef);
+      if (existing.exists()) {
+        await updateDoc(userRef, {
+          displayName: displayName.trim().slice(0, 120),
+          phone: phone.trim().slice(0, 32),
+          designation: designation.trim().slice(0, 100),
+          signatureText: signatureText.trim().slice(0, 200),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(userRef, {
+          uid: profile.uid,
+          displayName: displayName.trim().slice(0, 120) || 'Veera it Admin',
+          email: (profile.email || 'bsalunke2022@gmail.com').slice(0, 180),
+          phone: phone.trim().slice(0, 32),
+          designation: designation.trim().slice(0, 100),
+          signatureText: signatureText.trim().slice(0, 200),
+          role: profile.role || 'admin',
+          isActive: true,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
       await refreshProfile();
       toast('Profile updated.');
     } catch (err) {
@@ -109,17 +126,19 @@ export function ProfileSettingsPage() {
         </div>
       </form>
 
-      <div className="bg-white border border-slate-200 rounded-md p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-semibold text-slate-900">Account Security</h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Send a password reset link if you sign in with email and password.
-          </p>
+      {authRequired && (
+        <div className="bg-white border border-slate-200 rounded-md p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">Account Security</h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Send a password reset link if you sign in with email and password.
+            </p>
+          </div>
+          <button type="button" onClick={handleReset} className={btnSecondaryCls}>
+            Send Password Reset Email
+          </button>
         </div>
-        <button type="button" onClick={handleReset} className={btnSecondaryCls}>
-          Send Password Reset Email
-        </button>
-      </div>
+      )}
     </div>
   );
 }
