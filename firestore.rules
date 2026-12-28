@@ -1,0 +1,544 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isBootstrapAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'bsalunke2022@gmail.com';
+    }
+    function hasUserDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function isActiveUser() {
+      return isBootstrapAdmin() || (hasUserDoc() && userDoc().isActive == true);
+    }
+    function isAdmin() {
+      return isBootstrapAdmin() || (hasUserDoc() && userDoc().role == 'admin' && userDoc().isActive == true);
+    }
+    function isStr(v, max) {
+      return v is string && v.size() <= max;
+    }
+    function isOptStr(data, key, max) {
+      return !(key in data) || (data[key] is string && data[key].size() <= max);
+    }
+    function isOptNum(data, key) {
+      return !(key in data) || (data[key] is number);
+    }
+
+    // Entity validators (no existing()/diff() calls inside validators)
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'phone', 'designation', 'signatureText', 'role', 'isActive', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isStr(data.displayName, 120) && data.displayName.size() >= 1
+        && isStr(data.email, 180) && data.email.size() >= 3
+        && isOptStr(data, 'phone', 32)
+        && isOptStr(data, 'designation', 100)
+        && isOptStr(data, 'signatureText', 200)
+        && data.role in ['admin', 'employee']
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanySettings(data) {
+      return data.keys().hasAll(['companyName', 'state', 'currency', 'gstMode', 'quotePrefix', 'quoteNextNumber', 'updatedAt'])
+        && data.keys().hasOnly([
+          'companyName', 'logoDataUrl', 'address', 'city', 'state', 'postalCode',
+          'email', 'phone', 'website', 'gstin', 'bankName', 'accountName',
+          'accountNumber', 'ifscCode', 'branch', 'currency', 'gstMode',
+          'defaultPaymentTerms', 'defaultDeliveryTerms', 'defaultWarrantyTerms',
+          'defaultTerms', 'defaultValidityDays', 'quotePrefix', 'quoteNextNumber',
+          'accentColor', 'updatedAt', 'updatedBy'
+        ])
+        && isStr(data.companyName, 160) && data.companyName.size() >= 1
+        && isOptStr(data, 'logoDataUrl', 120000)
+        && isOptStr(data, 'address', 400)
+        && isOptStr(data, 'city', 80)
+        && isStr(data.state, 80) && data.state.size() >= 1
+        && isOptStr(data, 'postalCode', 20)
+        && isOptStr(data, 'email', 180)
+        && isOptStr(data, 'phone', 32)
+        && isOptStr(data, 'website', 200)
+        && isOptStr(data, 'gstin', 20)
+        && isOptStr(data, 'bankName', 120)
+        && isOptStr(data, 'accountName', 120)
+        && isOptStr(data, 'accountNumber', 40)
+        && isOptStr(data, 'ifscCode', 20)
+        && isOptStr(data, 'branch', 120)
+        && data.currency in ['INR', 'USD', 'EUR', 'GBP']
+        && data.gstMode in ['exclusive', 'inclusive']
+        && isOptStr(data, 'defaultPaymentTerms', 500)
+        && isOptStr(data, 'defaultDeliveryTerms', 500)
+        && isOptStr(data, 'defaultWarrantyTerms', 500)
+        && isOptStr(data, 'defaultTerms', 2000)
+        && isOptNum(data, 'defaultValidityDays')
+        && isStr(data.quotePrefix, 24) && data.quotePrefix.size() >= 1
+        && data.quoteNextNumber is number && data.quoteNextNumber >= 1
+        && isOptStr(data, 'accentColor', 16)
+        && isOptStr(data, 'updatedBy', 128)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['name', 'companyName', 'email', 'phone', 'state', 'customerType', 'assignedToUid', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'name', 'companyName', 'email', 'phone', 'altPhone', 'billingAddress',
+          'shippingAddress', 'gstin', 'state', 'city', 'postalCode',
+          'customerType', 'notes', 'assignedToUid', 'assignedToName',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && isStr(data.name, 120) && data.name.size() >= 1
+        && isStr(data.companyName, 160) && data.companyName.size() >= 1
+        && isStr(data.email, 180)
+        && isStr(data.phone, 32)
+        && isOptStr(data, 'altPhone', 32)
+        && isOptStr(data, 'billingAddress', 400)
+        && isOptStr(data, 'shippingAddress', 400)
+        && isOptStr(data, 'gstin', 20)
+        && isStr(data.state, 80)
+        && isOptStr(data, 'city', 80)
+        && isOptStr(data, 'postalCode', 20)
+        && data.customerType in ['business', 'individual', 'enterprise', 'government', 'distributor']
+        && isOptStr(data, 'notes', 1000)
+        && isValidId(data.assignedToUid)
+        && isOptStr(data, 'assignedToName', 120)
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['name', 'sku', 'category', 'unit', 'unitPrice', 'gstRate', 'status', 'createdByUid', 'updatedByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'name', 'sku', 'hsnCode', 'description', 'category', 'unit',
+          'unitPrice', 'gstRate', 'status', 'createdByUid', 'updatedByUid',
+          'updatedByName', 'createdAt', 'updatedAt'
+        ])
+        && isStr(data.name, 160) && data.name.size() >= 1
+        && isStr(data.sku, 64) && data.sku.size() >= 1
+        && isOptStr(data, 'hsnCode', 20)
+        && isOptStr(data, 'description', 800)
+        && isStr(data.category, 80) && data.category.size() >= 1
+        && data.unit in ['Pieces', 'Kilograms', 'Meters', 'Sets', 'Hours', 'Services', 'Boxes', 'Licenses']
+        && data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 1000000000
+        && data.gstRate is number && data.gstRate >= 0 && data.gstRate <= 100
+        && data.status in ['active', 'archived']
+        && isValidId(data.createdByUid)
+        && isValidId(data.updatedByUid)
+        && isOptStr(data, 'updatedByName', 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProductHistory(data) {
+      return data.keys().hasAll(['action', 'summary', 'changedByUid', 'changedByName', 'createdAt'])
+        && data.keys().hasOnly(['action', 'summary', 'changedFields', 'previousPrice', 'newPrice', 'previousGst', 'newGst', 'changedByUid', 'changedByName', 'createdAt'])
+        && data.action in ['created', 'updated', 'archived', 'restored', 'imported']
+        && isStr(data.summary, 400)
+        && isOptStr(data, 'changedFields', 600)
+        && isOptNum(data, 'previousPrice')
+        && isOptNum(data, 'newPrice')
+        && isOptNum(data, 'previousGst')
+        && isOptNum(data, 'newGst')
+        && isValidId(data.changedByUid)
+        && isStr(data.changedByName, 120)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidQuotation(data) {
+      return data.keys().hasAll([
+          'quoteNumber', 'revisionNumber', 'status', 'quoteDate', 'validUntil',
+          'salespersonUid', 'customerId', 'customerSnapshot', 'taxType', 'gstMode',
+          'items', 'totals', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'quoteNumber', 'revisionNumber', 'status', 'quoteDate', 'validUntil',
+          'referenceNumber', 'salespersonUid', 'salespersonName', 'customerId',
+          'customerSnapshot', 'companyState', 'customerState', 'taxType', 'gstMode',
+          'items', 'globalDiscountType', 'globalDiscountValue', 'totals',
+          'paymentTerms', 'deliveryTerms', 'warrantyInfo', 'notes',
+          'termsAndConditions', 'additionalInstructions', 'shareToken',
+          'customerResponseNote', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt'
+        ])
+        && isStr(data.quoteNumber, 40) && data.quoteNumber.size() >= 1
+        && data.revisionNumber is number && data.revisionNumber >= 1
+        && data.status in ['draft', 'sent', 'viewed', 'accepted', 'rejected', 'expired']
+        && isStr(data.quoteDate, 20)
+        && isStr(data.validUntil, 20)
+        && isOptStr(data, 'referenceNumber', 80)
+        && isValidId(data.salespersonUid)
+        && isOptStr(data, 'salespersonName', 120)
+        && isValidId(data.customerId)
+        && data.customerSnapshot is map
+        && isOptStr(data, 'companyState', 80)
+        && isOptStr(data, 'customerState', 80)
+        && data.taxType in ['intra', 'inter']
+        && data.gstMode in ['exclusive', 'inclusive']
+        && data.items is list && data.items.size() <= 100
+        && (data.items.size() == 0 || data.items[0] is map)
+        && (!( 'globalDiscountType' in data) || data.globalDiscountType in ['percent', 'fixed'])
+        && isOptNum(data, 'globalDiscountValue')
+        && data.totals is map
+        && isOptStr(data, 'paymentTerms', 1000)
+        && isOptStr(data, 'deliveryTerms', 1000)
+        && isOptStr(data, 'warrantyInfo', 1000)
+        && isOptStr(data, 'notes', 1500)
+        && isOptStr(data, 'termsAndConditions', 3000)
+        && isOptStr(data, 'additionalInstructions', 1000)
+        && isOptStr(data, 'shareToken', 64)
+        && isOptStr(data, 'customerResponseNote', 500)
+        && isValidId(data.createdByUid)
+        && isOptStr(data, 'createdByName', 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuotationRevision(data) {
+      return data.keys().hasAll(['revisionNumber', 'changeSummary', 'savedByUid', 'savedByName', 'savedAt', 'grandTotal', 'snapshot'])
+        && data.keys().hasOnly(['revisionNumber', 'changeSummary', 'savedByUid', 'savedByName', 'savedAt', 'grandTotal', 'snapshot'])
+        && data.revisionNumber is number && data.revisionNumber >= 1
+        && isStr(data.changeSummary, 400)
+        && isValidId(data.savedByUid)
+        && isStr(data.savedByName, 120)
+        && data.savedAt is timestamp
+        && data.grandTotal is number
+        && data.snapshot is map;
+    }
+
+    function isValidPublicQuote(data) {
+      return data.keys().hasAll(['quotationId', 'ownerUid', 'quoteNumber', 'status', 'companySnapshot', 'quoteSnapshot', 'createdAt'])
+        && data.keys().hasOnly(['quotationId', 'ownerUid', 'quoteNumber', 'revisionNumber', 'status', 'companySnapshot', 'quoteSnapshot', 'customerNote', 'respondedAt', 'createdAt'])
+        && isValidId(data.quotationId)
+        && isValidId(data.ownerUid)
+        && isStr(data.quoteNumber, 40)
+        && isOptNum(data, 'revisionNumber')
+        && data.status in ['pending', 'accepted', 'rejected']
+        && data.companySnapshot is map
+        && data.quoteSnapshot is map
+        && isOptStr(data, 'customerNote', 500)
+        && (!('respondedAt' in data) || data.respondedAt is timestamp)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFollowUp(data) {
+      return data.keys().hasAll(['title', 'dueDate', 'status', 'priority', 'type', 'customerId', 'assignedToUid', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'title', 'notes', 'dueDate', 'status', 'priority', 'type',
+          'customerId', 'customerName', 'quotationId', 'quoteNumber',
+          'assignedToUid', 'assignedToName', 'createdByUid', 'completedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && isStr(data.title, 160) && data.title.size() >= 1
+        && isOptStr(data, 'notes', 1000)
+        && isStr(data.dueDate, 20)
+        && data.status in ['pending', 'completed']
+        && data.priority in ['low', 'medium', 'high']
+        && data.type in ['call', 'email', 'meeting', 'whatsapp', 'note']
+        && isValidId(data.customerId)
+        && isOptStr(data, 'customerName', 160)
+        && isOptStr(data, 'quotationId', 128)
+        && isOptStr(data, 'quoteNumber', 40)
+        && isValidId(data.assignedToUid)
+        && isOptStr(data, 'assignedToName', 120)
+        && isValidId(data.createdByUid)
+        && (!('completedAt' in data) || data.completedAt is timestamp || data.completedAt == null)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmailLog(data) {
+      return data.keys().hasAll(['quotationId', 'quoteNumber', 'recipientEmail', 'subject', 'status', 'sentByUid', 'createdAt'])
+        && data.keys().hasOnly(['quotationId', 'quoteNumber', 'recipientEmail', 'subject', 'bodyPreview', 'status', 'errorMessage', 'sentByUid', 'sentByName', 'createdAt'])
+        && isValidId(data.quotationId)
+        && isStr(data.quoteNumber, 40)
+        && isStr(data.recipientEmail, 180)
+        && isStr(data.subject, 240)
+        && isOptStr(data, 'bodyPreview', 600)
+        && data.status in ['sent', 'failed', 'unconfigured']
+        && isOptStr(data, 'errorMessage', 400)
+        && isValidId(data.sentByUid)
+        && isOptStr(data, 'sentByName', 120)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['entityType', 'entityId', 'entityLabel', 'action', 'summary', 'actorUid', 'createdAt'])
+        && data.keys().hasOnly(['entityType', 'entityId', 'entityLabel', 'action', 'summary', 'actorUid', 'actorName', 'createdAt'])
+        && data.entityType in ['customer', 'product', 'quotation', 'followup', 'user', 'settings']
+        && isStr(data.entityId, 128)
+        && isStr(data.entityLabel, 160)
+        && isStr(data.action, 60)
+        && isStr(data.summary, 400)
+        && isValidId(data.actorUid)
+        && isOptStr(data, 'actorName', 120)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSeedState(data) {
+      return data.keys().hasAll(['seeded', 'seededByUid', 'seededAt'])
+        && data.keys().hasOnly(['seeded', 'seededByUid', 'seededAt'])
+        && data.seeded is bool
+        && isValidId(data.seededByUid)
+        && data.seededAt is timestamp;
+    }
+
+    // USERS
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(userId)
+        && isSignedIn()
+        && isValidUser(incoming())
+        && request.auth.uid == userId
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrapAdmin() && incoming().role == 'admin' && incoming().isActive == true) ||
+          (incoming().role == 'employee' && incoming().isActive == true)
+        );
+      allow update: if isValidId(userId)
+        && isSignedIn()
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (request.auth.uid == userId
+            && incoming().role == existing().role
+            && incoming().isActive == existing().isActive
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'designation', 'signatureText', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    // COMPANY SETTINGS
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && isActiveUser();
+      allow list: if false;
+      allow create: if isValidId(settingId) && settingId == 'company' && isAdmin() && isValidCompanySettings(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && settingId == 'company' && isValidCompanySettings(incoming()) && incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (isActiveUser()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['quoteNextNumber', 'updatedAt'])
+          && incoming().quoteNextNumber == existing().quoteNextNumber + 1)
+      );
+      allow delete: if false;
+    }
+
+    // CUSTOMERS
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && isActiveUser() && (
+        isAdmin() || existing().assignedToUid == request.auth.uid || existing().createdByUid == request.auth.uid
+      );
+      allow list: if isActiveUser() && (
+        isAdmin() || resource.data.assignedToUid == request.auth.uid || resource.data.createdByUid == request.auth.uid
+      );
+      allow create: if isValidId(customerId) && isActiveUser() && isValidCustomer(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(customerId) && isActiveUser() && isValidCustomer(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          ((existing().assignedToUid == request.auth.uid || existing().createdByUid == request.auth.uid)
+            && incoming().assignedToUid == existing().assignedToUid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'companyName', 'email', 'phone', 'altPhone', 'billingAddress',
+              'shippingAddress', 'gstin', 'state', 'city', 'postalCode',
+              'customerType', 'notes', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(customerId) && isAdmin();
+    }
+
+    // CENTRALIZED MASTER PRODUCT CATALOGUE (ADMIN-CONTROLLED)
+    match /products/{productId} {
+      allow get: if isValidId(productId) && isActiveUser();
+      allow list: if isActiveUser();
+      allow create: if isValidId(productId) && isAdmin() && isValidProduct(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(productId) && isAdmin() && isValidProduct(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(productId) && isAdmin();
+
+      match /history/{historyId} {
+        allow get: if isValidId(productId) && isValidId(historyId) && isActiveUser();
+        allow list: if isValidId(productId) && isActiveUser();
+        allow create: if isValidId(productId) && isValidId(historyId) && isAdmin()
+          && isValidProductHistory(incoming())
+          && incoming().changedByUid == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // QUOTATIONS
+    match /quotations/{quotationId} {
+      allow get: if isValidId(quotationId) && isActiveUser() && (
+        isAdmin() || existing().createdByUid == request.auth.uid || existing().salespersonUid == request.auth.uid
+      );
+      allow list: if isActiveUser() && (
+        isAdmin() || resource.data.createdByUid == request.auth.uid || resource.data.salespersonUid == request.auth.uid
+      );
+      allow create: if isValidId(quotationId) && isActiveUser() && isValidQuotation(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(quotationId) && isActiveUser() && isValidQuotation(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          ((existing().createdByUid == request.auth.uid || existing().salespersonUid == request.auth.uid)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'quoteNumber', 'revisionNumber', 'status', 'quoteDate', 'validUntil',
+              'referenceNumber', 'salespersonUid', 'salespersonName', 'customerId',
+              'customerSnapshot', 'companyState', 'customerState', 'taxType', 'gstMode',
+              'items', 'globalDiscountType', 'globalDiscountValue', 'totals',
+              'paymentTerms', 'deliveryTerms', 'warrantyInfo', 'notes',
+              'termsAndConditions', 'additionalInstructions', 'shareToken',
+              'customerResponseNote', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(quotationId) && isActiveUser() && existing().status == 'draft' && (
+        isAdmin() || existing().createdByUid == request.auth.uid
+      );
+
+      // Immutable quotation revision snapshots
+      match /revisions/{revisionId} {
+        allow get: if isValidId(quotationId) && isValidId(revisionId) && isActiveUser() && (
+          isAdmin()
+          || get(/databases/$(database)/documents/quotations/$(quotationId)).data.createdByUid == request.auth.uid
+          || get(/databases/$(database)/documents/quotations/$(quotationId)).data.salespersonUid == request.auth.uid
+        );
+        allow list: if isValidId(quotationId) && isActiveUser() && (
+          isAdmin()
+          || get(/databases/$(database)/documents/quotations/$(quotationId)).data.createdByUid == request.auth.uid
+          || get(/databases/$(database)/documents/quotations/$(quotationId)).data.salespersonUid == request.auth.uid
+        );
+        allow create: if isValidId(quotationId) && isValidId(revisionId) && isActiveUser()
+          && isValidQuotationRevision(incoming())
+          && incoming().savedByUid == request.auth.uid
+          && incoming().savedAt == request.time
+          && (
+            isAdmin()
+            || get(/databases/$(database)/documents/quotations/$(quotationId)).data.createdByUid == request.auth.uid
+            || get(/databases/$(database)/documents/quotations/$(quotationId)).data.salespersonUid == request.auth.uid
+          );
+        allow update, delete: if false;
+      }
+    }
+
+    // PUBLIC SHAREABLE QUOTATION LINKS (get by exact unguessable token ONLY; never listable)
+    match /publicQuotes/{shareToken} {
+      allow get: if isValidId(shareToken) && shareToken.size() >= 16;
+      allow list: if false;
+      allow create: if isValidId(shareToken) && shareToken.size() >= 16 && isActiveUser()
+        && isValidPublicQuote(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(shareToken) && shareToken.size() >= 16 && isValidPublicQuote(incoming()) && (
+        (isActiveUser() && (isAdmin() || existing().ownerUid == request.auth.uid)) ||
+        (existing().status == 'pending'
+          && incoming().status in ['accepted', 'rejected']
+          && incoming().quotationId == existing().quotationId
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'customerNote', 'respondedAt'])
+          && incoming().respondedAt == request.time)
+      );
+      allow delete: if isValidId(shareToken) && isActiveUser() && (isAdmin() || existing().ownerUid == request.auth.uid);
+    }
+
+    // FOLLOW-UPS
+    match /followups/{followupId} {
+      allow get: if isValidId(followupId) && isActiveUser() && (
+        isAdmin() || existing().assignedToUid == request.auth.uid || existing().createdByUid == request.auth.uid
+      );
+      allow list: if isActiveUser() && (
+        isAdmin() || resource.data.assignedToUid == request.auth.uid || resource.data.createdByUid == request.auth.uid
+      );
+      allow create: if isValidId(followupId) && isActiveUser() && isValidFollowUp(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(followupId) && isActiveUser() && isValidFollowUp(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          existing().assignedToUid == request.auth.uid ||
+          existing().createdByUid == request.auth.uid
+        );
+      allow delete: if isValidId(followupId) && isActiveUser() && (
+        isAdmin() || existing().createdByUid == request.auth.uid
+      );
+    }
+
+    // EMAIL LOGS (immutable)
+    match /emailLogs/{logId} {
+      allow get: if isValidId(logId) && isActiveUser() && (isAdmin() || existing().sentByUid == request.auth.uid);
+      allow list: if isActiveUser() && (isAdmin() || resource.data.sentByUid == request.auth.uid);
+      allow create: if isValidId(logId) && isActiveUser() && isValidEmailLog(incoming())
+        && incoming().sentByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ACTIVITY LOGS (immutable)
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && isActiveUser() && (isAdmin() || existing().actorUid == request.auth.uid);
+      allow list: if isActiveUser() && (isAdmin() || resource.data.actorUid == request.auth.uid);
+      allow create: if isValidId(logId) && isActiveUser() && isValidActivityLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ONE-TIME SEED STATE
+    match /meta/{docId} {
+      allow get: if isValidId(docId) && isActiveUser();
+      allow list: if false;
+      allow create, update: if isValidId(docId) && docId == 'seedState' && isAdmin()
+        && isValidSeedState(incoming())
+        && incoming().seededByUid == request.auth.uid
+        && incoming().seededAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

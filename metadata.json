@@ -1,0 +1,6 @@
+{
+  "name": "QuoteLedger",
+  "description": "Enterprise Quotation Management System with centralized product catalogue, Indian GST calculations, PDF generation, revision history, follow-ups, and analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

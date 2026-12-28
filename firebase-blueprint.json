@@ -1,0 +1,313 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Workspace user profile with role-based access control.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "designation": { "type": "string", "maxLength": 100 },
+        "signatureText": { "type": "string", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["admin", "employee"] },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "isActive", "createdAt", "updatedAt"]
+    },
+    "CompanySettings": {
+      "title": "CompanySettings",
+      "description": "Organization branding, tax, banking, and quotation numbering defaults.",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string", "maxLength": 160 },
+        "logoDataUrl": { "type": "string", "maxLength": 120000 },
+        "address": { "type": "string", "maxLength": 400 },
+        "city": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 80 },
+        "postalCode": { "type": "string", "maxLength": 20 },
+        "email": { "type": "string", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "website": { "type": "string", "maxLength": 200 },
+        "gstin": { "type": "string", "maxLength": 20 },
+        "bankName": { "type": "string", "maxLength": 120 },
+        "accountName": { "type": "string", "maxLength": 120 },
+        "accountNumber": { "type": "string", "maxLength": 40 },
+        "ifscCode": { "type": "string", "maxLength": 20 },
+        "branch": { "type": "string", "maxLength": 120 },
+        "currency": { "type": "string", "enum": ["INR", "USD", "EUR", "GBP"] },
+        "gstMode": { "type": "string", "enum": ["exclusive", "inclusive"] },
+        "defaultPaymentTerms": { "type": "string", "maxLength": 500 },
+        "defaultDeliveryTerms": { "type": "string", "maxLength": 500 },
+        "defaultWarrantyTerms": { "type": "string", "maxLength": 500 },
+        "defaultTerms": { "type": "string", "maxLength": 2000 },
+        "defaultValidityDays": { "type": "number" },
+        "quotePrefix": { "type": "string", "maxLength": 24 },
+        "quoteNextNumber": { "type": "number" },
+        "accentColor": { "type": "string", "maxLength": 16 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["companyName", "state", "currency", "gstMode", "quotePrefix", "quoteNextNumber", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Business customer contact, billing/shipping address, and GST details.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "email": { "type": "string", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "altPhone": { "type": "string", "maxLength": 32 },
+        "billingAddress": { "type": "string", "maxLength": 400 },
+        "shippingAddress": { "type": "string", "maxLength": 400 },
+        "gstin": { "type": "string", "maxLength": 20 },
+        "state": { "type": "string", "maxLength": 80 },
+        "city": { "type": "string", "maxLength": 80 },
+        "postalCode": { "type": "string", "maxLength": 20 },
+        "customerType": { "type": "string", "enum": ["business", "individual", "enterprise", "government", "distributor"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "assignedToUid": { "type": "string", "maxLength": 128 },
+        "assignedToName": { "type": "string", "maxLength": 120 },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "companyName", "email", "phone", "state", "customerType", "assignedToUid", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Centralized Admin-managed master product or service catalogue entry.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 160 },
+        "sku": { "type": "string", "maxLength": 64 },
+        "hsnCode": { "type": "string", "maxLength": 20 },
+        "description": { "type": "string", "maxLength": 800 },
+        "category": { "type": "string", "maxLength": 80 },
+        "unit": { "type": "string", "enum": ["Pieces", "Kilograms", "Meters", "Sets", "Hours", "Services", "Boxes", "Licenses"] },
+        "unitPrice": { "type": "number" },
+        "gstRate": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "archived"] },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "updatedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "sku", "category", "unit", "unitPrice", "gstRate", "status", "createdByUid", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "ProductHistory": {
+      "title": "ProductHistory",
+      "description": "Immutable audit history of price, GST, and attribute updates on a master product.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "enum": ["created", "updated", "archived", "restored", "imported"] },
+        "summary": { "type": "string", "maxLength": 400 },
+        "changedFields": { "type": "string", "maxLength": 600 },
+        "previousPrice": { "type": "number" },
+        "newPrice": { "type": "number" },
+        "previousGst": { "type": "number" },
+        "newGst": { "type": "number" },
+        "changedByUid": { "type": "string", "maxLength": 128 },
+        "changedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "summary", "changedByUid", "changedByName", "createdAt"]
+    },
+    "Quotation": {
+      "title": "Quotation",
+      "description": "Commercial quotation with immutable line item snapshots and GST breakdown.",
+      "type": "object",
+      "properties": {
+        "quoteNumber": { "type": "string", "maxLength": 40 },
+        "revisionNumber": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "sent", "viewed", "accepted", "rejected", "expired"] },
+        "quoteDate": { "type": "string", "maxLength": 20 },
+        "validUntil": { "type": "string", "maxLength": 20 },
+        "referenceNumber": { "type": "string", "maxLength": 80 },
+        "salespersonUid": { "type": "string", "maxLength": 128 },
+        "salespersonName": { "type": "string", "maxLength": 120 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerSnapshot": { "type": "object" },
+        "companyState": { "type": "string", "maxLength": 80 },
+        "customerState": { "type": "string", "maxLength": 80 },
+        "taxType": { "type": "string", "enum": ["intra", "inter"] },
+        "gstMode": { "type": "string", "enum": ["exclusive", "inclusive"] },
+        "items": { "type": "array" },
+        "globalDiscountType": { "type": "string", "enum": ["percent", "fixed"] },
+        "globalDiscountValue": { "type": "number" },
+        "totals": { "type": "object" },
+        "paymentTerms": { "type": "string", "maxLength": 1000 },
+        "deliveryTerms": { "type": "string", "maxLength": 1000 },
+        "warrantyInfo": { "type": "string", "maxLength": 1000 },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "termsAndConditions": { "type": "string", "maxLength": 3000 },
+        "additionalInstructions": { "type": "string", "maxLength": 1000 },
+        "shareToken": { "type": "string", "maxLength": 64 },
+        "customerResponseNote": { "type": "string", "maxLength": 500 },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["quoteNumber", "revisionNumber", "status", "quoteDate", "validUntil", "salespersonUid", "customerId", "customerSnapshot", "taxType", "gstMode", "items", "totals", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "QuotationRevision": {
+      "title": "QuotationRevision",
+      "description": "Immutable historical revision snapshot of a quotation.",
+      "type": "object",
+      "properties": {
+        "revisionNumber": { "type": "number" },
+        "changeSummary": { "type": "string", "maxLength": 400 },
+        "savedByUid": { "type": "string", "maxLength": 128 },
+        "savedByName": { "type": "string", "maxLength": 120 },
+        "savedAt": { "type": "string", "format": "date-time" },
+        "grandTotal": { "type": "number" },
+        "snapshot": { "type": "object" }
+      },
+      "required": ["revisionNumber", "changeSummary", "savedByUid", "savedByName", "savedAt", "grandTotal", "snapshot"]
+    },
+    "PublicQuote": {
+      "title": "PublicQuote",
+      "description": "Token-gated read-only customer view snapshot supporting accept/reject.",
+      "type": "object",
+      "properties": {
+        "quotationId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "quoteNumber": { "type": "string", "maxLength": 40 },
+        "revisionNumber": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "companySnapshot": { "type": "object" },
+        "quoteSnapshot": { "type": "object" },
+        "customerNote": { "type": "string", "maxLength": 500 },
+        "respondedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["quotationId", "ownerUid", "quoteNumber", "status", "companySnapshot", "quoteSnapshot", "createdAt"]
+    },
+    "FollowUp": {
+      "title": "FollowUp",
+      "description": "Customer follow-up reminder linked to a customer and optional quotation.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 160 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["pending", "completed"] },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "type": { "type": "string", "enum": ["call", "email", "meeting", "whatsapp", "note"] },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 160 },
+        "quotationId": { "type": "string", "maxLength": 128 },
+        "quoteNumber": { "type": "string", "maxLength": 40 },
+        "assignedToUid": { "type": "string", "maxLength": 128 },
+        "assignedToName": { "type": "string", "maxLength": 120 },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "dueDate", "status", "priority", "type", "customerId", "assignedToUid", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "EmailLog": {
+      "title": "EmailLog",
+      "description": "Audit log of quotation email dispatch attempts and delivery results.",
+      "type": "object",
+      "properties": {
+        "quotationId": { "type": "string", "maxLength": 128 },
+        "quoteNumber": { "type": "string", "maxLength": 40 },
+        "recipientEmail": { "type": "string", "maxLength": 180 },
+        "subject": { "type": "string", "maxLength": 240 },
+        "bodyPreview": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["sent", "failed", "unconfigured"] },
+        "errorMessage": { "type": "string", "maxLength": 400 },
+        "sentByUid": { "type": "string", "maxLength": 128 },
+        "sentByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["quotationId", "quoteNumber", "recipientEmail", "subject", "status", "sentByUid", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable workspace audit trail for dashboard updates and history.",
+      "type": "object",
+      "properties": {
+        "entityType": { "type": "string", "enum": ["customer", "product", "quotation", "followup", "user", "settings"] },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "entityLabel": { "type": "string", "maxLength": 160 },
+        "action": { "type": "string", "maxLength": 60 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["entityType", "entityId", "entityLabel", "action", "summary", "actorUid", "createdAt"]
+    },
+    "SeedState": {
+      "title": "SeedState",
+      "description": "Tracks one-time demo data initialization.",
+      "type": "object",
+      "properties": {
+        "seeded": { "type": "boolean" },
+        "seededByUid": { "type": "string", "maxLength": 128 },
+        "seededAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seeded", "seededByUid", "seededAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles and RBAC role assignments."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CompanySettings" },
+      "description": "Company configuration document (company)."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer directory and contact details."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Centralized Admin-controlled product catalogue."
+    },
+    "/products/{productId}/history/{historyId}": {
+      "schema": { "$ref": "#/entities/ProductHistory" },
+      "description": "Change history for a master product."
+    },
+    "/quotations/{quotationId}": {
+      "schema": { "$ref": "#/entities/Quotation" },
+      "description": "Commercial quotations with line item snapshots."
+    },
+    "/quotations/{quotationId}/revisions/{revisionId}": {
+      "schema": { "$ref": "#/entities/QuotationRevision" },
+      "description": "Immutable quotation revision history."
+    },
+    "/publicQuotes/{shareToken}": {
+      "schema": { "$ref": "#/entities/PublicQuote" },
+      "description": "Public token-accessible quotation view."
+    },
+    "/followups/{followupId}": {
+      "schema": { "$ref": "#/entities/FollowUp" },
+      "description": "Customer and quotation follow-up reminders."
+    },
+    "/emailLogs/{logId}": {
+      "schema": { "$ref": "#/entities/EmailLog" },
+      "description": "Quotation email delivery logs."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Workspace activity log entries."
+    },
+    "/meta/{docId}": {
+      "schema": { "$ref": "#/entities/SeedState" },
+      "description": "One-time seed flag document."
+    }
+  }
+}
